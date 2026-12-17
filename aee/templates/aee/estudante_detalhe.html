@@ -1,0 +1,12 @@
+{% extends "aee/base.html" %}
+{% block titulo %}{{ estudante.nome }}{% endblock %}
+{% block conteudo %}<h1>{{ estudante.nome }}</h1>
+<p>Matrícula {{ estudante.matricula }}. Curso: {{ estudante.curso }}.</p>
+{% if equipe %}<p><a href="{% url 'acompanhamento_novo' estudante.pk %}">Registrar acompanhamento</a></p>{% endif %}
+<h2>Acompanhamentos</h2>
+{% for a in acompanhamentos %}
+<article><h3>{{ a.data|date:"d/m/Y" }}, por {{ a.autor__username }}</h3>
+<p><strong>Orientação pedagógica:</strong> {{ a.orientacao_pedagogica|linebreaksbr }}</p>
+{% if equipe %}<p><strong>Observação sigilosa:</strong> {{ a.observacao_sigilosa|linebreaksbr }}</p>{% endif %}
+</article>
+{% empty %}<p>Nenhum acompanhamento registrado.</p>{% endfor %}{% endblock %}

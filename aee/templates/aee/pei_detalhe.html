@@ -1,0 +1,23 @@
+{% extends "aee/base.html" %}
+{% block titulo %}PEI de {{ pei.estudante }}{% endblock %}
+{% block conteudo %}<h1>PEI de {{ pei.estudante }}</h1>
+{% if erro %}<p role="alert" class="errorlist">{{ erro }}</p>{% endif %}
+<p>Período {{ pei.periodo }}, versão {{ pei.versao }}: <strong>{{ pei.get_situacao_display }}</strong></p>
+<h2>Objetivos</h2><p>{{ pei.objetivos|linebreaksbr }}</p>
+<h2>Adaptações</h2><p>{{ pei.adaptacoes|linebreaksbr }}</p>
+{% if equipe and pei.editavel %}
+<p><a href="{% url 'pei_editar' pei.pk %}">Editar PEI</a></p>
+<form method="post" action="{% url 'pei_transicao' pei.pk %}">{% csrf_token %}<button name="situacao" value="EM_ANALISE">Enviar para análise</button></form>
+{% endif %}
+{% if coord and pei.situacao == "EM_ANALISE" %}
+<form method="post" action="{% url 'pei_transicao' pei.pk %}">{% csrf_token %}<button name="situacao" value="APROVADO">Aprovar</button></form>
+<form method="post" action="{% url 'pei_transicao' pei.pk %}">{% csrf_token %}
+<p><label for="just">Justificativa da devolução</label><br><textarea id="just" name="justificativa" rows="3" required></textarea></p>
+<button name="situacao" value="DEVOLVIDO">Devolver</button></form>
+{% endif %}
+{% if equipe and pei.situacao == "APROVADO" %}
+<form method="post" action="{% url 'pei_nova_versao' pei.pk %}">{% csrf_token %}<button>Nova versão</button></form>
+{% endif %}
+<h2>Histórico</h2>
+<ul>{% for h in pei.historico.all %}<li>{{ h.data_hora|date:"d/m/Y H:i" }}, {{ h.usuario }}: {{ h.get_situacao_anterior_display }} para {{ h.get_situacao_nova_display }}{% if h.justificativa %}. Justificativa: {{ h.justificativa }}{% endif %}</li>
+{% empty %}<li>Sem transições.</li>{% endfor %}</ul>{% endblock %}

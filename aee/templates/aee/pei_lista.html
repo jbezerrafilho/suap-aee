@@ -1,0 +1,8 @@
+{% extends "aee/base.html" %}
+{% block titulo %}PEIs{% endblock %}
+{% block conteudo %}<h1>PEIs</h1>
+<p>Para criar um PEI, use "Novo PEI" na lista de estudantes.</p>
+<table><caption>Planos cadastrados</caption>
+<thead><tr><th scope="col">Estudante</th><th scope="col">Período</th><th scope="col">Versão</th><th scope="col">Situação</th></tr></thead>
+<tbody>{% for p in peis %}<tr><th scope="row"><a href="{% url 'pei_detalhe' p.pk %}">{{ p.estudante }}</a></th><td>{{ p.periodo }}</td><td>{{ p.versao }}</td><td>{{ p.get_situacao_display }}</td></tr>
+{% empty %}<tr><td colspan="4">Nenhum PEI.</td></tr>{% endfor %}</tbody></table>{% endblock %}

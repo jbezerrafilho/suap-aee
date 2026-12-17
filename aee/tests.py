@@ -81,3 +81,24 @@ class HU02(Base):
             list(PEI.objects.order_by("versao").values_list("versao", "situacao")),
             [(1, "APROVADO"), (2, "RASCUNHO")],
         )
+
+
+class HU03(Base):
+    def test_registro_autor_data_e_ordem(self):
+        self.entrar("aee1")
+        url = f"/estudantes/{self.e1.pk}/acompanhamentos/novo/"
+        amanha = timezone.localdate() + timedelta(days=1)
+        r = self.client.post(url, {"data": amanha, "orientacao_pedagogica": "x"})
+        self.assertTrue(r.context["form"].errors)
+        self.client.post(url, {"data": timezone.localdate(), "orientacao_pedagogica": "nova"})
+        self.assertEqual(Acompanhamento.objects.get(orientacao_pedagogica="nova").autor.username, "aee1")
+        datas = [a["data"] for a in self.client.get(f"/estudantes/{self.e1.pk}/").context["acompanhamentos"]]
+        self.assertEqual(datas, sorted(datas, reverse=True))
+
+    def test_sigilo(self):
+        self.entrar("prof1")
+        r = self.client.get(f"/estudantes/{self.e1.pk}/")
+        self.assertContains(r, "Orientação fictícia")
+        self.assertNotContains(r, "SIGILO-")
+        self.entrar("prof2")
+        self.assertEqual(self.client.get(f"/estudantes/{self.e1.pk}/").status_code, 404)

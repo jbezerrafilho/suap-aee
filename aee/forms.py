@@ -1,7 +1,7 @@
 from django import forms
 from django.contrib.auth.models import User
 
-from .models import PEI, Estudante
+from .models import PEI, Acompanhamento, Estudante
 from .permissoes import DOCENTE
 
 
@@ -37,3 +37,10 @@ class PEIForm(forms.ModelForm):
         elif periodo != self.initial["periodo"]:
             raise forms.ValidationError("O período não pode ser alterado.")
         return periodo
+
+
+class AcompanhamentoForm(forms.ModelForm):
+    class Meta:
+        model = Acompanhamento
+        fields = ["data", "orientacao_pedagogica", "observacao_sigilosa"]
+        widgets = {"data": DataInput()}

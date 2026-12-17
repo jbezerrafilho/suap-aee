@@ -102,3 +102,16 @@ class HU03(Base):
         self.assertNotContains(r, "SIGILO-")
         self.entrar("prof2")
         self.assertEqual(self.client.get(f"/estudantes/{self.e1.pk}/").status_code, 404)
+
+
+class HU04(Base):
+    def test_acesso(self):
+        for nome, status in (("aee1", 200), ("coord1", 200), ("prof1", 403)):
+            self.entrar(nome)
+            self.assertEqual(self.client.get("/painel/").status_code, status)
+
+    def test_so_ativos_com_acompanhamento(self):
+        self.entrar("aee1")
+        lista = self.client.get("/painel/").context["estudantes"]
+        self.assertEqual(len(lista), 5)
+        self.assertTrue(all(e.ativo and e.total == 2 for e in lista))

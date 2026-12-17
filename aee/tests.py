@@ -43,3 +43,41 @@ class HU01(Base):
             self.entrar(nome)
             for url in ("/estudantes/", "/estudantes/novo/", f"/estudantes/{self.e1.pk}/editar/"):
                 self.assertEqual(self.client.get(url).status_code, 403)
+
+
+class HU02(Base):
+    def criar(self):
+        self.entrar("aee1")
+        dados = {"periodo": "2026.2", "objetivos": "o", "adaptacoes": "a"}
+        self.client.post(f"/estudantes/{self.e1.pk}/pei/novo/", dados)
+        r = self.client.post(f"/estudantes/{self.e1.pk}/pei/novo/", dados)
+        self.assertTrue(r.context["form"].errors)
+        return PEI.objects.get()
+
+    def mudar(self, pei, usuario, situacao, **extra):
+        self.entrar(usuario)
+        r = self.client.post(f"/peis/{pei.pk}/transicao/", {"situacao": situacao, **extra})
+        pei.refresh_from_db()
+        return r.status_code
+
+    def test_fluxo_completo(self):
+        pei = self.criar()
+        self.assertEqual((pei.situacao, pei.versao), ("RASCUNHO", 1))
+        self.assertEqual(self.client.get(f"/peis/{pei.pk}/transicao/").status_code, 405)
+        self.assertEqual(self.mudar(pei, "coord1", "APROVADO"), 400)
+        self.assertEqual(self.mudar(pei, "coord1", "EM_ANALISE"), 403)
+        self.mudar(pei, "aee1", "EM_ANALISE")
+        self.assertEqual(self.mudar(pei, "aee1", "APROVADO"), 403)
+        self.assertEqual(self.mudar(pei, "coord1", "DEVOLVIDO", justificativa=" "), 400)
+        self.mudar(pei, "coord1", "DEVOLVIDO", justificativa="Revisar")
+        self.mudar(pei, "aee1", "EM_ANALISE")
+        self.mudar(pei, "coord1", "APROVADO")
+        self.assertEqual(pei.situacao, "APROVADO")
+        self.assertEqual(pei.historico.count(), 4)
+        self.entrar("aee1")
+        self.assertEqual(self.client.get(f"/peis/{pei.pk}/editar/").status_code, 403)
+        self.client.post(f"/peis/{pei.pk}/nova-versao/")
+        self.assertEqual(
+            list(PEI.objects.order_by("versao").values_list("versao", "situacao")),
+            [(1, "APROVADO"), (2, "RASCUNHO")],
+        )

@@ -1,0 +1,6 @@
+{% extends "aee/base.html" %}
+{% block conteudo %}<h1>SUAP-AEE</h1>
+<p>Use o menu acima. Cada área é liberada conforme o seu perfil.</p>
+{% if meus %}<h2>Meus estudantes</h2>
+<ul>{% for e in meus %}<li><a href="/estudantes/{{ e.pk }}/">{{ e.nome }}</a></li>{% endfor %}</ul>{% endif %}
+{% endblock %}

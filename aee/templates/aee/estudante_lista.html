@@ -1,0 +1,28 @@
+{% extends "aee/base.html" %}
+{% block titulo %}Estudantes{% endblock %}
+{% block conteudo %}<h1>Estudantes</h1>
+<p><a href="{% url 'estudante_novo' %}">Cadastrar estudante</a></p>
+<form method="get" role="search">
+<label for="q">Nome ou matrícula</label> <input id="q" name="q" value="{{ q }}">
+<label for="nec">Necessidade</label>
+<select id="nec" name="necessidade"><option value="">Todas</option>
+{% for v, r in opcoes %}<option value="{{ v }}"{% if v == necessidade %} selected{% endif %}>{{ r }}</option>{% endfor %}</select>
+<label><input type="checkbox" name="inativos" value="1"{% if inativos %} checked{% endif %}> Incluir inativos</label>
+<button>Filtrar</button>
+</form>
+<table>
+<caption>{{ page.paginator.count }} estudante(s)</caption>
+<thead><tr><th scope="col">Nome</th><th scope="col">Matrícula</th><th scope="col">Necessidade</th><th scope="col">Situação</th><th scope="col">Ações</th></tr></thead>
+<tbody>
+{% for e in page %}
+<tr><th scope="row"><a href="/estudantes/{{ e.pk }}/">{{ e.nome }}</a></th><td>{{ e.matricula }}</td><td>{{ e.get_necessidade_display }}</td>
+<td>{{ e.ativo|yesno:"Ativo,Inativo" }}</td>
+<td><a href="{% url 'estudante_editar' e.pk %}" aria-label="Editar {{ e.nome }}">Editar</a>
+{% if e.ativo %}<form class="linha" method="post" action="{% url 'estudante_inativar' e.pk %}">{% csrf_token %}<button aria-label="Inativar {{ e.nome }}">Inativar</button></form>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="5">Nenhum estudante encontrado.</td></tr>{% endfor %}
+</tbody></table>
+<nav aria-label="Paginação">
+{% if page.has_previous %}<a href="{% querystring page=page.previous_page_number %}">Anterior</a>{% endif %}
+Página {{ page.number }} de {{ page.paginator.num_pages }}
+{% if page.has_next %}<a href="{% querystring page=page.next_page_number %}">Próxima</a>{% endif %}
+</nav>{% endblock %}

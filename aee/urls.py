@@ -21,3 +21,8 @@ urlpatterns += [
     path("peis/<int:pk>/transicao/", views.pei_transicao, name="pei_transicao"),
     path("peis/<int:pk>/nova-versao/", views.pei_nova_versao, name="pei_nova_versao"),
 ]
+
+urlpatterns += [
+    path("estudantes/<int:pk>/", views.estudante_detalhe, name="estudante_detalhe"),
+    path("estudantes/<int:estudante_pk>/acompanhamentos/novo/", views.acompanhamento_novo, name="acompanhamento_novo"),
+]

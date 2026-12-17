@@ -7,9 +7,9 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from .forms import EstudanteForm, PEIForm
-from .models import PEI, Estudante, HistoricoPEI
-from .permissoes import COORD, EQUIPE, exige_grupo, tem_grupo
+from .forms import AcompanhamentoForm, EstudanteForm, PEIForm
+from .models import PEI, Acompanhamento, Estudante, HistoricoPEI
+from .permissoes import COORD, DOCENTE, EQUIPE, exige_grupo, tem_grupo
 
 
 @login_required
@@ -143,3 +143,35 @@ def pei_nova_versao(request, pk):
         adaptacoes=pei.adaptacoes, versao=pei.versao + 1, autor=request.user,
     )
     return redirect("pei_detalhe", novo.pk)
+
+
+@login_required
+def estudante_detalhe(request, pk):
+    equipe = tem_grupo(request.user, EQUIPE)
+    # Docente só alcança estudantes aos quais está vinculado (404 nos demais).
+    if equipe:
+        estudante = get_object_or_404(Estudante, pk=pk)
+    elif tem_grupo(request.user, DOCENTE):
+        estudante = get_object_or_404(request.user.estudantes, pk=pk)
+    else:
+        raise PermissionDenied
+    # A observação sigilosa nem é consultada para quem não é da equipe.
+    campos = ["data", "orientacao_pedagogica", "autor__username"]
+    if equipe:
+        campos.append("observacao_sigilosa")
+    return render(request, "aee/estudante_detalhe.html", {
+        "estudante": estudante, "equipe": equipe,
+        "acompanhamentos": estudante.acompanhamentos.order_by("-data", "-pk").values(*campos),
+    })
+
+
+@exige_grupo(EQUIPE)
+def acompanhamento_novo(request, estudante_pk):
+    estudante = get_object_or_404(Estudante, pk=estudante_pk)
+    instancia = Acompanhamento(estudante=estudante, autor=request.user)
+    form = AcompanhamentoForm(request.POST or None, instance=instancia)
+    if form.is_valid():
+        form.save()
+        messages.success(request, "Acompanhamento registrado.")
+        return redirect("estudante_detalhe", estudante.pk)
+    return render(request, "aee/form.html", {"form": form, "titulo": f"Novo acompanhamento de {estudante}"})

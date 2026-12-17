@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block titulo %}SUAP-AEE{% endblock %}</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:60rem;margin:auto;padding:1rem;line-height:1.5}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #666;padding:.4rem;text-align:left}
+nav a{margin-right:1rem}form.linha{display:inline}
+label{font-weight:600}input,select,textarea,button{font:inherit;max-width:100%}
+.errorlist{color:#a00}:focus-visible{outline:3px solid #06c}
+.pular{position:absolute;left:-999px}.pular:focus{left:1rem}
+</style>
+</head>
+<body>
+<a class="pular" href="#conteudo">Pular para o conteúdo</a>
+{% if user.is_authenticated %}
+<header>
+<nav aria-label="Principal"><a href="/">Início</a><a href="/estudantes/">Estudantes</a><a href="/peis/">PEIs</a><a href="/painel/">Painel</a></nav>
+<form method="post" action="{% url 'logout' %}">{% csrf_token %}<p>{{ user.username }} <button>Sair</button></p></form>
+</header>
+{% endif %}
+<main id="conteudo">
+{% if messages %}<ul role="status">{% for m in messages %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}
+{% block conteudo %}{% endblock %}
+</main>
+</body>
+</html>

@@ -1,7 +1,7 @@
 from django import forms
 from django.contrib.auth.models import User
 
-from .models import Estudante
+from .models import PEI, Estudante
 from .permissoes import DOCENTE
 
 
@@ -21,3 +21,19 @@ class EstudanteForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["docentes"].queryset = User.objects.filter(groups__name=DOCENTE).order_by("username")
+
+
+class PEIForm(forms.ModelForm):
+    class Meta:
+        model = PEI
+        fields = ["periodo", "objetivos", "adaptacoes"]
+
+    def clean_periodo(self):
+        periodo = self.cleaned_data["periodo"]
+        outros = PEI.objects.filter(estudante=self.instance.estudante, periodo=periodo)
+        if not self.instance.pk:
+            if outros.exists():
+                raise forms.ValidationError("Já existe um PEI deste estudante neste período.")
+        elif periodo != self.initial["periodo"]:
+            raise forms.ValidationError("O período não pode ser alterado.")
+        return periodo

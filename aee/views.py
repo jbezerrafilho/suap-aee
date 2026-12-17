@@ -1,13 +1,15 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from .forms import EstudanteForm
-from .models import Estudante
-from .permissoes import EQUIPE, exige_grupo
+from .forms import EstudanteForm, PEIForm
+from .models import PEI, Estudante, HistoricoPEI
+from .permissoes import COORD, EQUIPE, exige_grupo, tem_grupo
 
 
 @login_required
@@ -51,3 +53,93 @@ def estudante_inativar(request, pk):
     estudante.save(update_fields=["ativo"])
     messages.success(request, "Estudante inativado.")
     return redirect("estudante_lista")
+
+
+S = PEI.Situacao
+# destino: (situações de origem, grupo autorizado)
+TRANSICOES = {
+    S.EM_ANALISE: ((S.RASCUNHO, S.DEVOLVIDO), EQUIPE),
+    S.APROVADO: ((S.EM_ANALISE,), COORD),
+    S.DEVOLVIDO: ((S.EM_ANALISE,), COORD),
+}
+
+
+def pagina_pei(request, pei, erro="", status=200):
+    return render(request, "aee/pei_detalhe.html", {
+        "pei": pei, "erro": erro,
+        "equipe": tem_grupo(request.user, EQUIPE),
+        "coord": tem_grupo(request.user, COORD),
+    }, status=status)
+
+
+@exige_grupo(EQUIPE, COORD)
+def pei_lista(request):
+    return render(request, "aee/pei_lista.html", {"peis": PEI.objects.select_related("estudante")})
+
+
+@exige_grupo(EQUIPE, COORD)
+def pei_detalhe(request, pk):
+    return pagina_pei(request, get_object_or_404(PEI, pk=pk))
+
+
+@exige_grupo(EQUIPE)
+def pei_novo(request, estudante_pk):
+    estudante = get_object_or_404(Estudante, pk=estudante_pk)
+    form = PEIForm(request.POST or None, instance=PEI(estudante=estudante, autor=request.user))
+    if form.is_valid():
+        return redirect("pei_detalhe", form.save().pk)
+    return render(request, "aee/form.html", {"form": form, "titulo": f"Novo PEI de {estudante}"})
+
+
+@exige_grupo(EQUIPE)
+@transaction.atomic
+def pei_editar(request, pk):
+    pei = get_object_or_404(PEI.objects.select_for_update(), pk=pk)
+    if not pei.editavel:
+        raise PermissionDenied
+    form = PEIForm(request.POST or None, instance=pei)
+    if form.is_valid():
+        form.save()
+        return redirect("pei_detalhe", pk)
+    return render(request, "aee/form.html", {"form": form, "titulo": "Editar PEI"})
+
+
+@require_POST
+@exige_grupo(EQUIPE, COORD)
+@transaction.atomic
+def pei_transicao(request, pk):
+    pei = get_object_or_404(PEI.objects.select_for_update(), pk=pk)
+    destino = request.POST.get("situacao")
+    if destino not in TRANSICOES:
+        return pagina_pei(request, pei, "Transição inválida.", 400)
+    origens, grupo = TRANSICOES[destino]
+    if not tem_grupo(request.user, grupo):
+        raise PermissionDenied
+    if pei.situacao not in origens:
+        return pagina_pei(request, pei, "Transição inválida para a situação atual.", 400)
+    justificativa = request.POST.get("justificativa", "").strip()
+    if destino == S.DEVOLVIDO and not justificativa:
+        return pagina_pei(request, pei, "A devolução exige justificativa.", 400)
+    HistoricoPEI.objects.create(
+        pei=pei, situacao_anterior=pei.situacao, situacao_nova=destino,
+        usuario=request.user, justificativa=justificativa,
+    )
+    pei.situacao = destino
+    pei.save(update_fields=["situacao"])
+    messages.success(request, "Situação atualizada.")
+    return redirect("pei_detalhe", pk)
+
+
+@require_POST
+@exige_grupo(EQUIPE)
+@transaction.atomic
+def pei_nova_versao(request, pk):
+    pei = get_object_or_404(PEI.objects.select_for_update(), pk=pk)
+    posterior = PEI.objects.filter(estudante=pei.estudante, periodo=pei.periodo, versao__gt=pei.versao)
+    if pei.situacao != S.APROVADO or posterior.exists():
+        return pagina_pei(request, pei, "Só a última versão aprovada gera uma nova versão.", 400)
+    novo = PEI.objects.create(
+        estudante=pei.estudante, periodo=pei.periodo, objetivos=pei.objetivos,
+        adaptacoes=pei.adaptacoes, versao=pei.versao + 1, autor=request.user,
+    )
+    return redirect("pei_detalhe", novo.pk)

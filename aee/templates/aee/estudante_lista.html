@@ -18,6 +18,7 @@
 <tr><th scope="row"><a href="/estudantes/{{ e.pk }}/">{{ e.nome }}</a></th><td>{{ e.matricula }}</td><td>{{ e.get_necessidade_display }}</td>
 <td>{{ e.ativo|yesno:"Ativo,Inativo" }}</td>
 <td><a href="{% url 'estudante_editar' e.pk %}" aria-label="Editar {{ e.nome }}">Editar</a>
+<a href="{% url 'pei_novo' e.pk %}" aria-label="Novo PEI de {{ e.nome }}">Novo PEI</a>
 {% if e.ativo %}<form class="linha" method="post" action="{% url 'estudante_inativar' e.pk %}">{% csrf_token %}<button aria-label="Inativar {{ e.nome }}">Inativar</button></form>{% endif %}</td></tr>
 {% empty %}<tr><td colspan="5">Nenhum estudante encontrado.</td></tr>{% endfor %}
 </tbody></table>
